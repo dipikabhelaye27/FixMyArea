@@ -333,7 +333,7 @@ export default function CivicMap({ issues, onSelectIssue, onUpvote, onOpenReport
               filteredIssues.map((issue) => {
                 const isSelected = selectedPinIssue?._id === issue._id;
                 const priority = issue.priorityScore || 50;
-                const citizenCount = Array.isArray(issue.upvotes) ? Math.max(issue.upvotes.length, 1) : (Number(issue.upvoteCount) || 1);
+                const citizenCount = Number(issue.upvoteCount) || (Array.isArray(issue.upvotes) ? Math.max(issue.upvotes.length, 1) : 1);
 
                 return (
                   <div
@@ -556,7 +556,7 @@ export default function CivicMap({ issues, onSelectIssue, onUpvote, onOpenReport
           const lat = issue.location.coordinates[1];
           const lng = issue.location.coordinates[0];
           const isSelected = selectedPinIssue?._id === issue._id;
-          const citizenCount = Array.isArray(issue.upvotes) ? Math.max(issue.upvotes.length, 1) : (Number(issue.upvoteCount) || 1);
+          const citizenCount = Number(issue.upvoteCount) || (Array.isArray(issue.upvotes) ? Math.max(issue.upvotes.length, 1) : 1);
 
           return (
             <Marker

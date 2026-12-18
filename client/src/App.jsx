@@ -189,6 +189,11 @@ export default function App() {
               : i
           )
         );
+        setSelectedIssue((prev) =>
+          prev && prev._id === issueId
+            ? { ...prev, upvoteCount: res.upvoteCount, priorityScore: res.priorityScore }
+            : prev
+        );
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Could not upvote');

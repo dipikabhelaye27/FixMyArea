@@ -1003,15 +1003,15 @@ export default function AuthorityDashboard({
         status: 'In Progress',
         workerName: workerName.trim(),
         workerPhone: workerPhone.trim(),
-        officerName,
+        officerName: currentUser?.name || officerDept || 'Municipal Officer',
         comment: `Assigned to field team: ${workerName.trim()} (${workerPhone.trim() || 'Active Crew'})`
       });
       setAssignModalIssue(null);
       setWorkerName('');
       setWorkerPhone('');
-      onRefresh();
+      if (onRefresh) await onRefresh();
     } catch (err) {
-      alert('Failed to assign field crew');
+      alert(err.response?.data?.message || err.message || 'Failed to assign field crew');
     } finally {
       setIsUpdating(false);
     }
@@ -1502,9 +1502,42 @@ export default function AuthorityDashboard({
                                 </span>
                               </td>
                               <td className="py-3 text-right">
-                                <span className="font-bold text-sky-600 hover:text-sky-800">
-                                  View →
-                                </span>
+                                <div className="inline-flex items-center justify-end space-x-2">
+                                  {!isAdmin && issue.status === 'Reported' && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setAssignModalIssue(issue);
+                                      }}
+                                      className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer"
+                                    >
+                                      Assign Crew
+                                    </button>
+                                  )}
+                                  {!isAdmin && issue.status === 'In Progress' && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onResolveClick(issue);
+                                      }}
+                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition active:scale-95 cursor-pointer"
+                                    >
+                                      Submit Proof
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onSelectIssue(issue);
+                                    }}
+                                    className="font-bold text-sky-600 hover:text-sky-800 cursor-pointer"
+                                  >
+                                    View →
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
