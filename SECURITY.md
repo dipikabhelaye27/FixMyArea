@@ -16,7 +16,7 @@ FixMyArea is continuously deployed and maintained. Security patches are applied 
 We prioritize platform security, data integrity, and privacy. If you discover a potential vulnerability in FixMyArea:
 
 1. **Do not create a public issue** on GitHub.
-2. Email your findings directly to the maintainers at `security@fixmyarea.gov` or via confidential repository vulnerability reporting on GitHub.
+2. Email your findings directly to the maintainers at `bhelayedipika@gmail.com` or via confidential repository vulnerability reporting on GitHub.
 3. Include the following details in your report:
    * Description of the vulnerability and its potential impact.
    * Reproduction steps or proof of concept (PoC).
