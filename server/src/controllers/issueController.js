@@ -462,28 +462,35 @@ const resolveIssueWithProof = async (req, res) => {
 
     const localAfterPath = file.path;
 
-    // Upload After Photo
-    const afterImageUrl = await uploadToCloudinaryOrLocal(localAfterPath);
-
-    // AI Auditing: Compare Before Photo with After Photo
-    // Note: If before image is a local upload path, resolve path
-    let localBeforePath = null;
-    if (issue.imageUrl && issue.imageUrl.startsWith('/uploads/')) {
-      const fileName = path.basename(issue.imageUrl);
-      const tempPath = path.join(uploadDir, fileName);
-      const repoPath = path.join(__dirname, '../../uploads', fileName);
-      if (fs.existsSync(tempPath)) {
-        localBeforePath = tempPath;
-      } else if (fs.existsSync(repoPath)) {
-        localBeforePath = repoPath;
+    // Resolve Before Photo (supports /uploads, /issues static assets, or Cloudinary HTTPS URLs)
+    let beforeSource = null;
+    if (issue.imageUrl) {
+      if (/^https?:\/\//i.test(issue.imageUrl)) {
+        beforeSource = issue.imageUrl;
+      } else if (issue.imageUrl.startsWith('/issues/')) {
+        const publicIssuePath = path.join(__dirname, '../../../client/public', issue.imageUrl);
+        if (fs.existsSync(publicIssuePath)) beforeSource = publicIssuePath;
+      } else if (issue.imageUrl.startsWith('/uploads/')) {
+        const fileName = path.basename(issue.imageUrl);
+        const tempPath = path.join(uploadDir, fileName);
+        const repoPath = path.join(__dirname, '../../uploads', fileName);
+        if (fs.existsSync(tempPath)) {
+          beforeSource = tempPath;
+        } else if (fs.existsSync(repoPath)) {
+          beforeSource = repoPath;
+        }
       }
     }
 
+    // Run AI Before vs After Audit BEFORE uploading/cleaning up localAfterPath
     const aiAudit = await verifyResolutionProof(
-      localBeforePath || localAfterPath, // fallback to after if before path not local
+      beforeSource,
       localAfterPath,
       issue.category
     );
+
+    // Upload After Photo to Cloudinary (cleans up localAfterPath afterwards)
+    const afterImageUrl = await uploadToCloudinaryOrLocal(localAfterPath);
 
     issue.status = 'Resolved';
     issue.resolutionProof = {

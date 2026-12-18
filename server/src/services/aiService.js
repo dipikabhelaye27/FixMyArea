@@ -179,16 +179,42 @@ Return ONLY a valid JSON object matching this schema:
 };
 
 /**
+ * Resolves either a local file path or an HTTPS image URL to a Gemini inline_data part
+ */
+const sourceToGenerativePart = async (source) => {
+  if (!source) return null;
+  if (fs.existsSync(source)) {
+    return fileToGenerativePart(source);
+  }
+  if (typeof source === 'string' && /^https?:\/\//i.test(source)) {
+    try {
+      const res = await fetch(source, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return null;
+      const contentType = res.headers.get('content-type') || 'image/jpeg';
+      const buf = Buffer.from(await res.arrayBuffer());
+      return {
+        inline_data: {
+          data: buf.toString('base64'),
+          mime_type: contentType.split(';')[0]
+        }
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+  return null;
+};
+
+/**
  * Pure Multimodal Before vs After Resolution Verification:
  * Compares before and after images with Gemini Vision to audit work completion.
  */
-const verifyResolutionProof = async (beforeFilePath, afterFilePath, category = '') => {
-  if (!fs.existsSync(beforeFilePath) || !fs.existsSync(afterFilePath)) {
-    throw new Error('Before or After image files missing for audit verification.');
+const verifyResolutionProof = async (beforeSource, afterSource, category = '') => {
+  const afterPart = await sourceToGenerativePart(afterSource);
+  if (!afterPart) {
+    throw new Error('Resolution proof image is missing or unreadable for audit verification.');
   }
-
-  const beforePart = fileToGenerativePart(beforeFilePath);
-  const afterPart = fileToGenerativePart(afterFilePath);
+  const beforePart = await sourceToGenerativePart(beforeSource);
 
   const promptText = `You are FixMyArea's independent AI Quality Auditor for municipal work.
 Image 1 is the BEFORE photo of a reported problem (${category}).
@@ -208,9 +234,11 @@ Return ONLY a JSON object:
 }`;
 
   try {
-    const { rawJson, modelUsed } = await callGemini([
-      { parts: [{ text: promptText }, beforePart, afterPart] }
-    ], 18000);
+    const parts = beforePart
+      ? [{ text: promptText }, beforePart, afterPart]
+      : [{ text: promptText }, afterPart];
+
+    const { rawJson, modelUsed } = await callGemini([{ parts }], 18000);
     console.log(`[Gemini AI Audit] Verification done via ${modelUsed}: Score ${rawJson.aiVerificationScore}% (${rawJson.status})`);
     return rawJson;
   } catch (error) {
