@@ -9,7 +9,8 @@ import {
   Loader2,
   RotateCcw,
   RefreshCw,
-  Users
+  Users,
+  Search
 } from 'lucide-react';
 import { submitIssueReport } from '../services/api';
 
@@ -44,7 +45,7 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
   };
   
   // Geolocation
-  const [coords, setCoords] = useState({ lat: 18.5204, lng: 73.8567 });
+  const [coords, setCoords] = useState({ lat: 18.6772, lng: 73.8981 });
   const [address, setAddress] = useState('Detecting your location...');
   const [jurisdiction, setJurisdiction] = useState({
     city: 'Alandi',
@@ -53,6 +54,10 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
     municipality: 'Alandi Municipal Council'
   });
   const [isLocating, setIsLocating] = useState(false);
+  const [isEditingLocation, setIsEditingLocation] = useState(false);
+  const [locationQuery, setLocationQuery] = useState('');
+  const [locationResults, setLocationResults] = useState([]);
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -93,12 +98,68 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
     setRecordingDuration(0);
     setSubmissionSuccessData(null);
     setIsSubmitting(false);
+    setIsEditingLocation(false);
+    setLocationQuery('');
+    setLocationResults([]);
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+  };
+
+  const resolveJurisdictionFromGeocode = (lat, lng, data) => {
+    const a = data.address || {};
+    const rawCity = a.city || a.town || a.municipality || a.suburb || a.village || a.county || '';
+    const rawDistrict = a.state_district || a.county || rawCity || '';
+    const rawState = a.state || 'Maharashtra';
+
+    let muni = `${rawCity || 'Local'} Municipal Council`;
+    let finalCity = rawCity;
+    let finalDistrict = rawDistrict;
+
+    const combined = `${data.display_name || ''} ${rawCity} ${rawDistrict}`.toLowerCase();
+    const inAlandiZone = combined.includes('alandi') || (lat >= 18.64 && lat <= 18.72 && lng >= 73.86 && lng <= 73.94);
+
+    if (combined.includes('wardha') || (lat >= 20.5 && lat <= 21.0 && lng >= 78.3 && lng <= 78.9)) {
+      finalCity = 'Wardha';
+      finalDistrict = 'Wardha';
+      muni = 'Wardha Municipal Council';
+    } else if (inAlandiZone) {
+      finalCity = 'Alandi';
+      finalDistrict = 'Pune';
+      muni = 'Alandi Municipal Council';
+    } else if (combined.includes('pimpri') || combined.includes('chinchwad')) {
+      finalCity = 'Pimpri-Chinchwad';
+      finalDistrict = 'Pune';
+      muni = 'Pimpri-Chinchwad Municipal Corporation';
+    } else if (combined.includes('pune')) {
+      finalCity = 'Pune';
+      finalDistrict = 'Pune';
+      muni = 'Pune Municipal Corporation';
+    }
+
+    // Build a clean street-level address that stays consistent with the detected municipality
+    const streetDetail = a.road || a.neighbourhood || a.suburb || a.hamlet || a.village || '';
+    let formattedAddress = data.display_name
+      ? data.display_name.split(',').slice(0, 3).join(', ')
+      : `${finalCity || 'Current Area'}, ${finalDistrict || 'Pune'}`;
+
+    if (inAlandiZone && /pimpri|chinchwad|haveli subdistrict/i.test(formattedAddress)) {
+      const cleanStreet = streetDetail && !/pimpri|chinchwad|haveli/i.test(streetDetail) ? `${streetDetail}, ` : '';
+      formattedAddress = `${cleanStreet}Alandi, Pune, ${rawState}`;
+    }
+
+    return {
+      formattedAddress,
+      jurisdiction: {
+        city: finalCity || 'Alandi',
+        district: finalDistrict || 'Pune',
+        state: rawState,
+        municipality: muni
+      }
+    };
   };
 
   const detectCurrentLocation = () => {
     if (!navigator.geolocation) {
-      setAddress('Central Ward, Current Area');
+      setAddress('Alandi, Pune, Maharashtra');
       return;
     }
     setIsLocating(true);
@@ -109,8 +170,8 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
         reverseGeocode(newCoords.lat, newCoords.lng);
         setIsLocating(false);
       },
-      (err) => {
-        const fallback = { lat: 18.5204, lng: 73.8567 };
+      () => {
+        const fallback = { lat: 18.6772, lng: 73.8981 };
         setCoords(fallback);
         reverseGeocode(fallback.lat, fallback.lng);
         setIsLocating(false);
@@ -124,44 +185,40 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
       const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
       const data = await res.json();
       if (data && data.display_name) {
-        const parts = data.display_name.split(',').slice(0, 3).join(', ');
-        setAddress(parts || data.display_name);
-
-        const a = data.address || {};
-        const rawCity = a.city || a.town || a.municipality || a.suburb || a.village || a.county || '';
-        const rawDistrict = a.state_district || a.county || rawCity || '';
-        const rawState = a.state || 'Maharashtra';
-
-        // Check if Wardha or Alandi or Pune or generic
-        let muni = `${rawCity || 'Local'} Municipal Council`;
-        let finalCity = rawCity;
-        let finalDistrict = rawDistrict;
-
-        const combined = `${data.display_name} ${rawCity} ${rawDistrict}`.toLowerCase();
-        if (combined.includes('wardha') || (lat >= 20.5 && lat <= 21.0 && lng >= 78.3 && lng <= 78.9)) {
-          finalCity = 'Wardha';
-          finalDistrict = 'Wardha';
-          muni = 'Wardha Municipal Council';
-        } else if (combined.includes('alandi') || (lat >= 18.64 && lat <= 18.72 && lng >= 73.86 && lng <= 73.94)) {
-          finalCity = 'Alandi';
-          finalDistrict = 'Pune';
-          muni = 'Alandi Municipal Council';
-        } else if (combined.includes('pune')) {
-          finalCity = 'Pune';
-          finalDistrict = 'Pune';
-          muni = 'Pune Municipal Corporation';
-        }
-
-        setJurisdiction({
-          city: finalCity || 'Alandi',
-          district: finalDistrict || 'Pune',
-          state: rawState,
-          municipality: muni
-        });
+        const resolved = resolveJurisdictionFromGeocode(lat, lng, data);
+        setAddress(resolved.formattedAddress);
+        setJurisdiction(resolved.jurisdiction);
       }
     } catch (e) {
       setAddress(`Current Location (Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)})`);
     }
+  };
+
+  const handleSearchLocation = async (e) => {
+    e.preventDefault();
+    if (!locationQuery.trim()) return;
+    setIsSearchingLocation(true);
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locationQuery.trim())}&addressdetails=1&limit=5&countrycodes=in`);
+      const data = await res.json();
+      setLocationResults(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setLocationResults([]);
+    } finally {
+      setIsSearchingLocation(false);
+    }
+  };
+
+  const handleSelectSearchResult = (item) => {
+    const lat = parseFloat(item.lat);
+    const lng = parseFloat(item.lon);
+    setCoords({ lat, lng });
+    const resolved = resolveJurisdictionFromGeocode(lat, lng, item);
+    setAddress(resolved.formattedAddress);
+    setJurisdiction(resolved.jurisdiction);
+    setIsEditingLocation(false);
+    setLocationQuery('');
+    setLocationResults([]);
   };
 
   // Microphone Voice Recorder with Multi-Language Recognition
@@ -428,32 +485,82 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
           /* Cohesive, Modern Form (No Nested Boxes) */
           <div className="p-6 sm:p-7 space-y-4">
 
-            {/* 1. LOCATION ROW (Seamless Clean Design) */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center space-x-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                  <MapPin className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center space-x-1">
-                    <span>Location Detected</span>
-                    <span className="text-emerald-700 font-extrabold">· {jurisdiction.municipality}</span>
+            {/* 1. LOCATION ROW (Seamless Clean Design + Inline Search/Update) */}
+            <div className="pb-3 border-b border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" />
                   </div>
-                  <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                    {address}
+                  <div className="min-w-0">
+                    <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 flex items-center space-x-1">
+                      <span>Location Detected</span>
+                      <span className="text-emerald-700 font-extrabold">· {jurisdiction.municipality}</span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                      {address}
+                    </div>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsEditingLocation((prev) => !prev)}
+                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1 shrink-0 ml-3 py-1 px-2.5 rounded-lg hover:bg-emerald-50 transition"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
+                  <span>{isLocating ? 'Locating...' : isEditingLocation ? 'Done' : 'Update'}</span>
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={detectCurrentLocation}
-                disabled={isLocating}
-                className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1 shrink-0 ml-3 py-1 px-2.5 rounded-lg hover:bg-emerald-50 transition"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
-                <span>{isLocating ? 'Locating...' : 'Update'}</span>
-              </button>
+              {isEditingLocation && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+                  <form onSubmit={handleSearchLocation} className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={locationQuery}
+                        onChange={(e) => setLocationQuery(e.target.value)}
+                        placeholder="Search area (e.g. Alandi, Pune)"
+                        className="w-full pl-8 pr-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSearchingLocation}
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shrink-0 disabled:opacity-60"
+                    >
+                      {isSearchingLocation ? '...' : 'Find'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        detectCurrentLocation();
+                        setIsEditingLocation(false);
+                      }}
+                      className="px-2.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition shrink-0"
+                    >
+                      GPS
+                    </button>
+                  </form>
+
+                  {locationResults.length > 0 && (
+                    <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 max-h-36 overflow-y-auto">
+                      {locationResults.map((item) => (
+                        <button
+                          key={item.place_id}
+                          type="button"
+                          onClick={() => handleSelectSearchResult(item)}
+                          className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 transition truncate block"
+                        >
+                          {item.display_name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* 2. PHOTO (Completely Visible Preview / Spacious Dropzone) */}

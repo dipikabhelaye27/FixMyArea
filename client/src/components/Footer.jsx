@@ -11,6 +11,13 @@ import {
   Phone
 } from 'lucide-react';
 
+const TEAM_CONTACTS = [
+  { email: 'bhelayedipika@gmail.com', phone: '+91 93220 32655', tel: '+919322032655' },
+  { email: '202501040020@mitaoe.ac.in', phone: '+91 82618 55562', tel: '+918261855562' },
+  { email: 'durgudeshreya9@gmail.com', phone: '9272162099', tel: '9272162099' },
+  { email: 'sidmule128@gmail.com', phone: '+91 8237103482', tel: '+918237103482' }
+];
+
 export default function Footer({ setActiveTab, onOpenReport }) {
   // Newsletter state
   const [newsEmail, setNewsEmail] = useState('');
@@ -326,33 +333,26 @@ export default function Footer({ setActiveTab, onOpenReport }) {
               </button>
 
               {/* Direct Contact Info */}
-              <div className="space-y-2.5 text-xs sm:text-sm text-[#EDE8DF]/85">
-                <a 
-                  href="mailto:bhelayedipika@gmail.com"
-                  className="font-semibold text-[#FDFBF7] hover:underline block transition flex items-center space-x-2"
-                >
-                  <Mail className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>bhelayedipika@gmail.com</span>
-                </a>
+              <div className="space-y-3 text-xs text-[#EDE8DF]/85">
+                {TEAM_CONTACTS.map((member) => (
+                  <div key={member.email} className="space-y-1">
+                    <a
+                      href={`mailto:${member.email}`}
+                      className="font-semibold text-[#FDFBF7] hover:underline transition flex items-center space-x-2"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span className="break-all">{member.email}</span>
+                    </a>
 
-                <a 
-                  href="tel:+919322032655"
-                  className="font-semibold text-[#FDFBF7] hover:underline block transition flex items-center space-x-2 text-xs"
-                >
-                  <Phone className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>+91 93220 32655</span>
-                </a>
-
-                <a 
-                  href="tel:1800123349"
-                  className="font-medium text-[#EDE8DF]/75 hover:text-white block transition text-xs"
-                >
-                  (1800)-123-FIXMYAREA (Toll-Free)
-                </a>
-
-                <span className="text-[11px] text-[#EDE8DF]/70 block">
-                  Municipal Redressal & Citizen Helpdesk
-                </span>
+                    <a
+                      href={`tel:${member.tel}`}
+                      className="font-medium text-[#EDE8DF]/90 hover:text-white hover:underline transition flex items-center space-x-2"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span>{member.phone}</span>
+                    </a>
+                  </div>
+                ))}
               </div>
 
             </div>
