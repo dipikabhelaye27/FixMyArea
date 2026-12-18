@@ -16,28 +16,32 @@ export default function WhyChooseUs({ onOpenReport, setActiveTab }) {
       title: 'Multilingual Voice & Photo AI',
       description: 'Speak in Marathi, Hindi, or English or snap a photo. Gemini AI transcribes your audio, detects hazard severity, and formats the complaint automatically.',
       icon: Mic,
-      tag: 'AI Powered'
+      tag: 'AI Powered',
+      curveOffset: 'lg:translate-x-0'
     },
     {
       id: 2,
       title: 'Direct Municipal Dispatch',
       description: 'No physical visits or bureaucratic confusion. Issues are instantly geo-located and routed straight to the responsible engineer in PWD, SWM, Water, or Electricity.',
       icon: Building2,
-      tag: 'Zero Red Tape'
+      tag: 'Zero Red Tape',
+      curveOffset: 'lg:translate-x-6'
     },
     {
       id: 3,
       title: 'Smart Co-Reporting & Upvoting',
       description: 'Multiple citizen reports within the same 15-meter radius are automatically merged into one master docket, amplifying neighborhood urgency without clutter.',
       icon: Layers,
-      tag: 'Deduplicated'
+      tag: 'Deduplicated',
+      curveOffset: 'lg:translate-x-6'
     },
     {
       id: 4,
       title: 'Verified Photographic Proof',
       description: 'Field workers must submit timestamped before-and-after photos from the ground. Citizens review the fix and sign off before cases are closed.',
       icon: ShieldCheck,
-      tag: 'Citizen Verified'
+      tag: 'Citizen Verified',
+      curveOffset: 'lg:translate-x-0'
     }
   ];
 
@@ -70,10 +74,22 @@ export default function WhyChooseUs({ onOpenReport, setActiveTab }) {
                 <stop offset="50%" stopColor="#059669" />
                 <stop offset="100%" stopColor="#10b981" />
               </linearGradient>
+              <linearGradient id="whyUsGuideCurve" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#a7f3d0" />
+                <stop offset="50%" stopColor="#99f6e4" />
+                <stop offset="100%" stopColor="#d1fae5" />
+              </linearGradient>
             </defs>
             <path 
               d="M 0,0 L 46,0 C 53,25 53,75 46,100 L 0,100 Z" 
               fill="url(#whyUsGradLight)" 
+            />
+            {/* Curved connecting guide line extending edge-to-edge matching the convex arc */}
+            <path
+              d="M 50.5,0 C 58.3,25 58.3,75 50.5,100"
+              fill="none"
+              stroke="url(#whyUsGuideCurve)"
+              strokeWidth="0.28"
             />
           </svg>
         </div>
@@ -115,19 +131,19 @@ export default function WhyChooseUs({ onOpenReport, setActiveTab }) {
           </div>
 
           {/* =========================================================================
-              RIGHT COLUMN: 4 VERTICAL FEATURE CARDS (Light Theme with Slate Text)
+              RIGHT COLUMN: 4 CURVED FEATURE CARDS (Light Theme with Slate Text)
               ========================================================================= */}
-          <div className="lg:col-span-6 p-8 sm:p-12 lg:p-14 lg:pl-10 flex flex-col justify-center space-y-7 bg-white/40 lg:bg-transparent">
+          <div className="lg:col-span-6 p-8 sm:p-12 lg:p-14 lg:pl-6 flex flex-col justify-center space-y-7 bg-white/40 lg:bg-transparent">
             
-            {/* Connecting Vertical Guide Line in Light Theme */}
-            <div className="absolute left-[38px] sm:left-[54px] lg:left-[51.5%] top-16 bottom-16 w-0.5 bg-gradient-to-b from-emerald-200 via-teal-200 to-emerald-100 pointer-events-none hidden sm:block"></div>
+            {/* Connecting Vertical Guide Line (Mobile / Tablet only; desktop uses curved SVG path) */}
+            <div className="absolute left-[38px] sm:left-[54px] top-16 bottom-16 w-0.5 bg-gradient-to-b from-emerald-200 via-teal-200 to-emerald-100 pointer-events-none hidden sm:block lg:hidden"></div>
 
             {features.map((feature) => {
               const IconComponent = feature.icon;
               return (
                 <div 
                   key={feature.id}
-                  className="relative flex items-start space-x-4 sm:space-x-5 group transition-transform duration-200 hover:translate-x-1.5"
+                  className={`relative flex items-start space-x-4 sm:space-x-5 group transition-transform duration-200 ${feature.curveOffset}`}
                 >
                   {/* Floating Circular Icon Badge with Light Theme Styling */}
                   <div className="shrink-0 relative z-10">
