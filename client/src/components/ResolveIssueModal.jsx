@@ -16,6 +16,7 @@ export default function ResolveIssueModal({ issue, isOpen, onClose, onSuccess })
   const [notes, setNotes] = useState('');
   const [officerName, setOfficerName] = useState('Er. Field Supervisor');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen || !issue) return null;
 
@@ -24,18 +25,20 @@ export default function ResolveIssueModal({ issue, isOpen, onClose, onSuccess })
     if (file) {
       setPhoto(file);
       setPhotoPreview(URL.createObjectURL(file));
+      setErrorMsg('');
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!photo) {
-      alert('Please upload an After Resolution photo to substantiate completion.');
+      setErrorMsg('Please upload an After Resolution photo to substantiate completion.');
       return;
     }
 
     try {
       setIsSubmitting(true);
+      setErrorMsg('');
       const formData = new FormData();
       formData.append('afterImage', photo);
       formData.append('resolutionNotes', notes || 'Issue repaired and verified by municipal crew.');
@@ -47,7 +50,7 @@ export default function ResolveIssueModal({ issue, isOpen, onClose, onSuccess })
         onClose();
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Resolution submission failed');
+      setErrorMsg(err.response?.data?.message || 'Resolution submission failed');
     } finally {
       setIsSubmitting(false);
     }
@@ -138,6 +141,12 @@ export default function ResolveIssueModal({ issue, isOpen, onClose, onSuccess })
               className="w-full p-2 bg-slate-50 rounded-lg border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none"
             />
           </div>
+
+          {errorMsg && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold">
+              {errorMsg}
+            </div>
+          )}
 
           {/* Actions */}
           <div className="pt-2 flex items-center justify-end space-x-3 border-t border-slate-100">

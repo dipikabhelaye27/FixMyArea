@@ -86,6 +86,20 @@ const createIssue = async (req, res) => {
     // 1. Run Multimodal AI Vision & Multilingual Voice Translation on photo + voice note
     const aiResult = await analyzeCivicIssueImage(localFilePath, effectiveVoiceText);
 
+    // Reject random, unrelated, or mismatched photos before saving or uploading
+    if (aiResult.isValidCivicIssue === false || aiResult.matchesDescription === false) {
+      try {
+        if (fs.existsSync(localFilePath)) fs.unlinkSync(localFilePath);
+      } catch (e) {}
+      return res.status(400).json({
+        success: false,
+        rejected: true,
+        message:
+          aiResult.rejectionReason ||
+          'The uploaded photo does not appear to be a valid civic issue or does not match your description. Please upload a clear photo of the problem.'
+      });
+    }
+
     // 2. Upload to Cloudinary (or local fallback)
     const imageUrl = await uploadToCloudinaryOrLocal(localFilePath);
 
@@ -488,6 +502,25 @@ const resolveIssueWithProof = async (req, res) => {
       localAfterPath,
       issue.category
     );
+
+    // Reject unrelated, mismatched, or unfixed proof photos
+    if (
+      aiAudit.isValidCivicPhoto === false ||
+      aiAudit.matchesIssueContext === false ||
+      aiAudit.aiVerificationPass === false
+    ) {
+      try {
+        if (fs.existsSync(localAfterPath)) fs.unlinkSync(localAfterPath);
+      } catch (e) {}
+      return res.status(400).json({
+        success: false,
+        rejected: true,
+        message:
+          aiAudit.rejectionReason ||
+          aiAudit.aiVerificationNotes ||
+          'Proof photo rejected by AI Audit: the image does not match the reported civic issue or does not show verified resolution.'
+      });
+    }
 
     // Upload After Photo to Cloudinary (cleans up localAfterPath afterwards)
     const afterImageUrl = await uploadToCloudinaryOrLocal(localAfterPath);

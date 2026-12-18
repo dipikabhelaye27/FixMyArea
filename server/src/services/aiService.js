@@ -108,16 +108,21 @@ Input:
 2. Visual Photo: Attached inline image.
 
 Tasks for your LLM reasoning:
-1. LANGUAGE IDENTIFICATION: Detect what language the citizen spoke in (e.g. Marathi, Hindi, English, etc.).
-2. PURE TRANSLATION: Translate the citizen's spoken voice note accurately into clear, professional, grammatical English. Preserve all specific location markers, severity, hazards, and real-world implications mentioned.
-3. VISUAL DEFECT INSPECTION: Analyze the attached image to identify the actual physical defect (e.g., asphalt pothole, open manhole, garbage dump, pipeline leak, dark streetlight).
-4. SMART DEPARTMENT DEDUCTION: Based on BOTH the photo evidence and translated voice description, assign the issue to the single most appropriate municipal department:
+1. RELEVANCE & CONSISTENCY CHECK (STRICT):
+   - Set "isValidCivicIssue" to true ONLY if the photo clearly depicts a real-world public/municipal civic infrastructure problem (e.g., road pothole, damaged pavement, open manhole, garbage pile, overflowing bin, water pipe leak, waterlogging, sewage overflow, broken/unlit streetlight, fallen utility pole, damaged public property).
+   - Set "isValidCivicIssue" to false for any unrelated/random photo (selfies, portraits, indoor rooms, laptops/screens, memes, text screenshots, food, pets, cartoons, blank/black frames, or clean scenery with no civic defect).
+   - Set "matchesDescription" to true if the photo matches the citizen's spoken/typed description (or if no description was given, true when isValidCivicIssue is true). Set it to false if the photo contradicts the description (e.g. photo shows garbage while description says broken streetlight, or photo shows a clean area).
+   - If either check fails, set "rejectionReason" to a polite, specific 1-sentence reason explaining why the photo was rejected. Otherwise set "rejectionReason" to "".
+2. LANGUAGE IDENTIFICATION: Detect what language the citizen spoke in (e.g. Marathi, Hindi, English, etc.).
+3. PURE TRANSLATION: Translate the citizen's spoken voice note accurately into clear, professional, grammatical English. Preserve all specific location markers, severity, hazards, and real-world implications mentioned.
+4. VISUAL DEFECT INSPECTION: Analyze the attached image to identify the actual physical defect (e.g., asphalt pothole, open manhole, garbage dump, pipeline leak, dark streetlight).
+5. SMART DEPARTMENT DEDUCTION: Based on BOTH the photo evidence and translated voice description, assign the issue to the single most appropriate municipal department:
    - "Roads & Infrastructure"
    - "Solid Waste Management"
    - "Water & Sewerage"
    - "Electrical & Streetlighting"
    - "Public Infrastructure"
-5. ESTIMATION & METADATA:
+6. ESTIMATION & METADATA:
    - Category (from: 'Roads & Potholes' | 'Solid Waste & Garbage' | 'Water Supply & Drainage' | 'Streetlights & Electricity' | 'Public Infrastructure')
    - A crisp, formal English title (4 to 8 words)
    - Severity rating from 1 (minor/cosmetic) to 5 (extreme hazard / life safety risk)
@@ -129,6 +134,9 @@ Tasks for your LLM reasoning:
 
 Return ONLY a valid JSON object matching this schema:
 {
+  "isValidCivicIssue": <boolean>,
+  "matchesDescription": <boolean>,
+  "rejectionReason": "<Specific reason if rejected, else empty string>",
   "detectedLanguage": "<Language Name>",
   "originalVoiceText": "${rawVoice.replace(/"/g, '\\"')}",
   "translatedEnglishText": "<English translation of citizen voice>",
@@ -217,19 +225,23 @@ const verifyResolutionProof = async (beforeSource, afterSource, category = '') =
   const beforePart = await sourceToGenerativePart(beforeSource);
 
   const promptText = `You are FixMyArea's independent AI Quality Auditor for municipal work.
-Image 1 is the BEFORE photo of a reported problem (${category}).
-Image 2 is the AFTER photo submitted by the contractor / department worker claiming resolution.
+Image 1 (if provided) is the BEFORE photo of a reported problem (${category}).
+The last image is the AFTER photo submitted by the contractor / department worker claiming resolution.
 
-Compare the two photos:
-1. Does the AFTER image show the exact same location as the BEFORE image?
-2. Has the defect (pothole patched, garbage removed, leak stopped, streetlight fixed) been genuinely resolved?
-3. What is the restoration quality?
+Strictly evaluate the AFTER photo:
+1. RELEVANCE: Is the AFTER photo a genuine outdoor/civic/municipal infrastructure photo? Set "isValidCivicPhoto" to false for any random/unrelated photo (selfies, portraits, indoor objects, screenshots, memes, food, pets, blank frames).
+2. CONTEXT MATCH: Does the AFTER photo match the reported civic issue category (${category}) and location/context of the BEFORE photo? Set "matchesIssueContext" to false if it shows an unrelated place or unrelated infrastructure type.
+3. ACTUAL RESOLUTION: Has the defect (pothole patched, garbage cleared, leak stopped, streetlight repaired) been genuinely resolved? If the AFTER photo is identical to the BEFORE photo or still shows the unfixed defect, set "aiVerificationPass" to false and score < 40.
+4. If rejected (invalid photo, mismatch, or unfixed defect), provide a clear 1-sentence "rejectionReason".
 
 Return ONLY a JSON object:
 {
+  "isValidCivicPhoto": <boolean>,
+  "matchesIssueContext": <boolean>,
   "aiVerificationScore": <integer 0 to 100>,
-  "aiVerificationPass": <true if score >= 65, else false>,
+  "aiVerificationPass": <true ONLY if isValidCivicPhoto is true AND matchesIssueContext is true AND aiVerificationScore >= 65>,
   "aiVerificationNotes": "<2-3 sentence visual audit assessment>",
+  "rejectionReason": "<Specific 1-sentence reason if rejected, else empty string>",
   "status": "<'Approved' | 'Requires Re-inspection' | 'Rejected'>"
 }`;
 

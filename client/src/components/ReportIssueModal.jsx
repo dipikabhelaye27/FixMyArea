@@ -62,6 +62,7 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionSuccessData, setSubmissionSuccessData] = useState(null);
+  const [submitError, setSubmitError] = useState('');
 
   // Media & Speech Recognition refs
   const mediaRecorderRef = useRef(null);
@@ -97,6 +98,7 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
     setIsRecording(false);
     setRecordingDuration(0);
     setSubmissionSuccessData(null);
+    setSubmitError('');
     setIsSubmitting(false);
     setIsEditingLocation(false);
     setLocationQuery('');
@@ -349,6 +351,7 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
       formData.append('citizenName', 'Citizen');
       formData.append('citizenId', `cit-${Date.now()}`);
 
+      setSubmitError('');
       const res = await submitIssueReport(formData);
 
       if (res.success && res.issue) {
@@ -362,12 +365,12 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
           onSuccess(res.issue);
         }
       } else {
-        alert(res.message || 'Could not send report. Please try again.');
+        setSubmitError(res.message || 'Could not send report. Please try again.');
         setIsSubmitting(false);
       }
     } catch (error) {
       console.error('Submission error:', error);
-      alert(error.response?.data?.message || 'Server error while sending report.');
+      setSubmitError(error.response?.data?.message || 'Server error while sending report.');
       setIsSubmitting(false);
     }
   };
@@ -699,6 +702,12 @@ export default function ReportIssueModal({ isOpen, onClose, onSuccess, initialCo
                 </div>
               )}
             </div>
+
+            {submitError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold">
+                {submitError}
+              </div>
+            )}
 
             {/* SEND REPORT BUTTON */}
             <div className="pt-2">
