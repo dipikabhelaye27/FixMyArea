@@ -109,8 +109,8 @@ Input:
 
 Tasks for your LLM reasoning:
 1. RELEVANCE & CONSISTENCY CHECK (STRICT):
-   - Set "isValidCivicIssue" to true ONLY if the photo clearly depicts a real-world public/municipal civic infrastructure problem (e.g., road pothole, damaged pavement, open manhole, garbage pile, overflowing bin, water pipe leak, waterlogging, sewage overflow, broken/unlit streetlight, fallen utility pole, damaged public property).
-   - Set "isValidCivicIssue" to false for any unrelated/random photo (selfies, portraits, indoor rooms, laptops/screens, memes, text screenshots, food, pets, cartoons, blank/black frames, or clean scenery with no civic defect).
+   - Set "isValidCivicIssue" to true for ANY real-world public, municipal, environmental, or civic infrastructure problem — not just potholes or garbage. This includes: damaged roads/potholes/speed-breakers, broken footpaths/bridges/railings, open manholes, garbage/illegal dumping/construction debris, water leaks/flooding/blocked storm drains/sewage overflow, broken streetlights/hanging wires/sparking transformers, fallen trees blocking paths, damaged traffic signals/road signs, broken park benches/public toilets/bus shelters, or public safety hazards.
+   - Set "isValidCivicIssue" to false ONLY for unrelated/random personal photos (selfies, portraits, indoor bedrooms/desks, laptops/phones, memes, text screenshots, food, pets indoors, cartoons, blank/black frames, or clean scenery with no defect).
    - Set "matchesDescription" to true if the photo matches the citizen's spoken/typed description (or if no description was given, true when isValidCivicIssue is true). Set it to false if the photo contradicts the description (e.g. photo shows garbage while description says broken streetlight, or photo shows a clean area).
    - If either check fails, set "rejectionReason" to a polite, specific 1-sentence reason explaining why the photo was rejected. Otherwise set "rejectionReason" to "".
 2. LANGUAGE IDENTIFICATION: Detect what language the citizen spoke in (e.g. Marathi, Hindi, English, etc.).
