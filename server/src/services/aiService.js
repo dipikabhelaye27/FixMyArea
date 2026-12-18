@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const axios = require('axios');
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
@@ -12,12 +11,21 @@ const CANDIDATE_MODELS = [
   'gemini-2.5-flash-lite'
 ];
 
+const MIME_BY_EXT = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.gif': 'image/gif'
+};
+
 /**
  * Converts a physical file path to base64 inline data for Gemini Vision API
  */
 const fileToGenerativePart = (filePath) => {
   const ext = path.extname(filePath).toLowerCase();
-  const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
+  const mimeType = MIME_BY_EXT[ext] || 'image/jpeg';
   const fileData = fs.readFileSync(filePath);
   return {
     inline_data: {
@@ -49,12 +57,22 @@ async function callGemini(contents, timeout = 15000) {
         }
       };
 
-      const response = await axios.post(url, payload, {
+      const res = await fetch(url, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        timeout
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeout)
       });
 
-      const candidateText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = data?.error?.message || `HTTP ${res.status}`;
+        console.warn(`[Gemini AI] Model ${model} returned error (${res.status}): ${errMsg}. Trying next candidate...`);
+        lastError = new Error(errMsg);
+        continue;
+      }
+
+      const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (candidateText) {
         return {
           rawJson: JSON.parse(candidateText.trim()),
@@ -63,9 +81,7 @@ async function callGemini(contents, timeout = 15000) {
       }
     } catch (err) {
       lastError = err;
-      const status = err.response?.status;
-      const msg = err.response?.data?.error?.message || err.message;
-      console.warn(`[Gemini AI] Model ${model} returned error (${status || 'network'}): ${msg}. Trying next candidate...`);
+      console.warn(`[Gemini AI] Model ${model} returned error (network): ${err.message}. Trying next candidate...`);
     }
   }
 

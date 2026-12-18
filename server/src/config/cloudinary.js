@@ -3,6 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 
 // Determine writable directory for uploads.
 // On Vercel Serverless / AWS Lambda, the deployment directory (/var/task) is strictly read-only (EROFS).
@@ -27,10 +28,14 @@ try {
   }
 }
 
+const CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME || 'pw1sfe2t';
+const API_KEY = process.env.CLOUDINARY_API_KEY || '844318645731772';
+const API_SECRET = process.env.CLOUDINARY_API_SECRET || 'z2uUe56vHU7Ap0XDiN422nI3VGY';
+
 cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'pw1sfe2t',
-  api_key: process.env.CLOUDINARY_API_KEY || '844318645731772',
-  api_secret: process.env.CLOUDINARY_API_SECRET || 'z2uUe56vHU7Ap0XDiN422nI3VGY'
+  cloud_name: CLOUD_NAME,
+  api_key: API_KEY,
+  api_secret: API_SECRET
 });
 
 // Configure Multer storage to safely use the writable uploadDir
@@ -50,16 +55,39 @@ const upload = multer({
 });
 
 /**
- * Uploads a file to Cloudinary with automatic fallback to local serving
+ * Uploads a file to Cloudinary via signed REST API (fetch) with automatic fallback to local serving
  * @param {string} filePath - Absolute path to uploaded local file
  * @returns {Promise<string>} - Public accessible image URL
  */
 const uploadToCloudinaryOrLocal = async (filePath) => {
   try {
-    const result = await cloudinary.uploader.upload(filePath, {
-      folder: 'fixmyarea_reports',
-      resource_type: 'image'
+    const folder = 'fixmyarea_reports';
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = crypto
+      .createHash('sha1')
+      .update(`folder=${folder}&timestamp=${timestamp}${API_SECRET}`)
+      .digest('hex');
+
+    const fileBuffer = fs.readFileSync(filePath);
+    const fileName = path.basename(filePath);
+    const form = new FormData();
+    form.append('file', new Blob([fileBuffer]), fileName);
+    form.append('api_key', API_KEY);
+    form.append('timestamp', String(timestamp));
+    form.append('folder', folder);
+    form.append('signature', signature);
+
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(10000)
     });
+    const result = await res.json();
+
+    if (!res.ok || !result.secure_url) {
+      throw new Error(result?.error?.message || `HTTP ${res.status}`);
+    }
+
     console.log('✅ Uploaded to Cloudinary successfully:', result.secure_url);
     // Remove local temp file after successful upload to cloud
     try { fs.unlinkSync(filePath); } catch (e) {}

@@ -12,8 +12,8 @@ const requestLogger = require('./middleware/requestLogger');
 
 const app = express();
 
-// Connect to MongoDB Atlas (reuses existing connection in serverless / Vercel)
-connectDB();
+// Connect to MongoDB (reuses existing connection in serverless / Vercel)
+connectDB().catch(() => {});
 
 // Global Middleware
 app.use(cors({
